@@ -18,5 +18,3 @@ Security PoCs are in `POC.md`. Run them all:
 ```
 
 This app intentionally contains SQLi, SSTI, insecure deserialization, and XXE for local training. Keep it on localhost or an isolated lab network.
-# task1
-# task1

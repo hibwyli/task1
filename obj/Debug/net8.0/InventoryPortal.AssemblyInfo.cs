@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("InventoryPortal")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+38986ef7c1090f09ac58d757c624c9f41757592a")]
 [assembly: System.Reflection.AssemblyProductAttribute("InventoryPortal")]
 [assembly: System.Reflection.AssemblyTitleAttribute("InventoryPortal")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

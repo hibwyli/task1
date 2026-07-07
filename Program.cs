@@ -6,7 +6,16 @@ using InventoryPortal.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestLineSize = 1_048_576; // 1MB URL limit
+});
+
 builder.Services.AddSingleton<InvoiceStore>();
+builder.Services.AddSingleton<PostgresInvoiceStore>();
+builder.Services.AddSingleton<MySqlInvoiceStore>();
+builder.Services.AddSingleton<MsSqlInvoiceStore>();
+builder.Services.AddSingleton<OracleInvoiceStore>();
 builder.Services.AddSingleton<WorkflowPackageReader>();
 builder.Services.AddSingleton<InvoiceTemplateRenderer>();
 
@@ -20,6 +29,42 @@ File.WriteAllText(
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<InvoiceStore>().Initialize();
+
+    try
+    {
+        scope.ServiceProvider.GetRequiredService<PostgresInvoiceStore>().Initialize();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "PostgreSQL initialization skipped — database may not be available.");
+    }
+
+    try
+    {
+        scope.ServiceProvider.GetRequiredService<MySqlInvoiceStore>().Initialize();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "MySQL initialization skipped — database may not be available.");
+    }
+
+    try
+    {
+        scope.ServiceProvider.GetRequiredService<MsSqlInvoiceStore>().Initialize();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "MSSQL initialization skipped — database may not be available.");
+    }
+
+    try
+    {
+        scope.ServiceProvider.GetRequiredService<OracleInvoiceStore>().Initialize();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Oracle initialization skipped — database may not be available.");
+    }
 }
 
 app.UseStaticFiles();
@@ -265,6 +310,224 @@ app.MapPost("/invoices/xml", async (HttpRequest request, InvoiceStore store) =>
     return Results.Content(Page("E-Invoice Import", InvoiceXmlForm(xml, output)), "text/html");
 });
 
+// ── PostgreSQL-backed API endpoints ──────────────────────────────────
+
+app.MapGet("/pg/invoices", async (PostgresInvoiceStore store) =>
+{
+    var invoices = await store.ListInvoices();
+    return Results.Ok(invoices);
+});
+
+app.MapGet("/pg/invoices/{id:int}", async (int id, PostgresInvoiceStore store) =>
+{
+    var invoice = await store.GetInvoice(id);
+    return invoice is not null ? Results.Ok(invoice) : Results.NotFound();
+});
+
+app.MapGet("/pg/invoices/search", async (HttpRequest request, PostgresInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var invoices = await store.SearchInvoices(query);
+    return Results.Ok(invoices);
+});
+
+app.MapPost("/pg/invoices", async (HttpRequest request, PostgresInvoiceStore store) =>
+{
+    var form = await request.ReadFormAsync();
+    _ = decimal.TryParse(form["amount"].ToString(), out var amount);
+    var id = await store.AddInvoice(
+        form["vendor"].ToString(),
+        form["invoiceNumber"].ToString(),
+        amount,
+        "Pending",
+        form["notes"].ToString());
+
+    return Results.Created($"/pg/invoices/{id}", new { id });
+});
+
+// ── MySQL-backed API endpoints ──────────────────────────────────────
+
+app.MapGet("/mysql/invoices", async (MySqlInvoiceStore store) =>
+{
+    var invoices = await store.ListInvoices();
+    return Results.Ok(invoices);
+});
+
+app.MapGet("/mysql/invoices/{id:int}", async (int id, MySqlInvoiceStore store) =>
+{
+    var invoice = await store.GetInvoice(id);
+    return invoice is not null ? Results.Ok(invoice) : Results.NotFound();
+});
+
+app.MapGet("/mysql/invoices/search", async (HttpRequest request, MySqlInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var invoices = await store.SearchInvoices(query);
+    return Results.Ok(invoices);
+});
+
+app.MapPost("/mysql/invoices", async (HttpRequest request, MySqlInvoiceStore store) =>
+{
+    var form = await request.ReadFormAsync();
+    _ = decimal.TryParse(form["amount"].ToString(), out var amount);
+    var id = await store.AddInvoice(
+        form["vendor"].ToString(),
+        form["invoiceNumber"].ToString(),
+        amount,
+        "Pending",
+        form["notes"].ToString());
+
+    return Results.Created($"/mysql/invoices/{id}", new { id });
+});
+
+// ── MSSQL-backed API endpoints ──────────────────────────────────────
+
+app.MapGet("/mssql/invoices", async (MsSqlInvoiceStore store) =>
+{
+    var invoices = await store.ListInvoices();
+    return Results.Ok(invoices);
+});
+
+app.MapGet("/mssql/invoices/{id:int}", async (int id, MsSqlInvoiceStore store) =>
+{
+    var invoice = await store.GetInvoice(id);
+    return invoice is not null ? Results.Ok(invoice) : Results.NotFound();
+});
+
+app.MapGet("/mssql/invoices/search", async (HttpRequest request, MsSqlInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var invoices = await store.SearchInvoices(query);
+    return Results.Ok(invoices);
+});
+
+app.MapPost("/mssql/invoices", async (HttpRequest request, MsSqlInvoiceStore store) =>
+{
+    var form = await request.ReadFormAsync();
+    _ = decimal.TryParse(form["amount"].ToString(), out var amount);
+    var id = await store.AddInvoice(
+        form["vendor"].ToString(),
+        form["invoiceNumber"].ToString(),
+        amount,
+        "Pending",
+        form["notes"].ToString());
+
+    return Results.Created($"/mssql/invoices/{id}", new { id });
+});
+
+// ── Oracle-backed API endpoints ─────────────────────────────────────
+
+app.MapGet("/oracle/invoices", async (OracleInvoiceStore store) =>
+{
+    var invoices = await store.ListInvoices();
+    return Results.Ok(invoices);
+});
+
+app.MapGet("/oracle/invoices/{id:int}", async (int id, OracleInvoiceStore store) =>
+{
+    var invoice = await store.GetInvoice(id);
+    return invoice is not null ? Results.Ok(invoice) : Results.NotFound();
+});
+
+app.MapGet("/oracle/invoices/search", async (HttpRequest request, OracleInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var invoices = await store.SearchInvoices(query);
+    return Results.Ok(invoices);
+});
+
+app.MapPost("/oracle/invoices", async (HttpRequest request, OracleInvoiceStore store) =>
+{
+    var form = await request.ReadFormAsync();
+    _ = decimal.TryParse(form["amount"].ToString(), out var amount);
+    var id = await store.AddInvoice(
+        form["vendor"].ToString(),
+        form["invoiceNumber"].ToString(),
+        amount,
+        "Pending",
+        form["notes"].ToString());
+
+    return Results.Created($"/oracle/invoices/{id}", new { id });
+});
+
+// Vulnerable: calls stored procedure with EXECUTE IMMEDIATE (enables stacked queries via PL/SQL)
+app.MapGet("/oracle/invoices/search-proc", async (HttpRequest request, OracleInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var invoices = await store.SearchInvoicesProc(query);
+    return Results.Ok(invoices);
+});
+
+// ── WAF-protected MySQL endpoints (regex-based keyword filter) ──────
+// The WAF blocks common SQLi keywords but can be bypassed with MySQL
+// inline comments /*!50000UNION*/, case tricks, whitespace injection, etc.
+
+app.MapGet("/waf/mysql/invoices/search", async (HttpRequest request, MySqlInvoiceStore store) =>
+{
+    var query = request.Query["q"].ToString();
+    if (string.IsNullOrWhiteSpace(query))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var wafResult = SimpleWaf.Check(query);
+    if (wafResult is not null)
+        return Results.Json(new { error = "Forbidden", reason = wafResult }, statusCode: 403);
+
+    var invoices = await store.SearchInvoices(query);
+    return Results.Ok(invoices);
+});
+
+app.MapPost("/waf/mysql/invoices", async (HttpRequest request, MySqlInvoiceStore store) =>
+{
+    var form = await request.ReadFormAsync();
+    var vendor = form["vendor"].ToString();
+    var notes = form["notes"].ToString();
+
+    var wafVendor = SimpleWaf.Check(vendor);
+    if (wafVendor is not null)
+        return Results.Json(new { error = "Forbidden", reason = wafVendor }, statusCode: 403);
+    var wafNotes = SimpleWaf.Check(notes);
+    if (wafNotes is not null)
+        return Results.Json(new { error = "Forbidden", reason = wafNotes }, statusCode: 403);
+
+    _ = decimal.TryParse(form["amount"].ToString(), out var amount);
+    var id = await store.AddInvoice(vendor, form["invoiceNumber"].ToString(), amount, "Pending", notes);
+    return Results.Created($"/waf/mysql/invoices/{id}", new { id });
+});
+
+// ── WAF-protected PostgreSQL endpoint (quote filter) ────────────────
+// Numeric injection: WHERE Amount >= {input}  (no quote breakout needed)
+// WAF blocks quotes, backslashes, hex literals.
+// Bypass: $$dollar$$ quoting and CHR()||CHR() to build string literals.
+
+app.MapGet("/waf/pg/invoices/search", async (HttpRequest request, PostgresInvoiceStore store) =>
+{
+    var amount = request.Query["amount"].ToString();
+    if (string.IsNullOrWhiteSpace(amount))
+        return Results.Ok(Array.Empty<InvoiceRow>());
+
+    var wafResult = QuoteWaf.Check(amount);
+    if (wafResult is not null)
+        return Results.Json(new { error = "Forbidden", reason = wafResult }, statusCode: 403);
+
+    var invoices = await store.SearchByAmount(amount);
+    return Results.Ok(invoices);
+});
+
 app.Run();
 
 static string InvoiceTable(IReadOnlyList<InvoiceRow> invoices)
@@ -373,3 +636,47 @@ static string Page(string title, string body) => $$"""
 """;
 
 static string H(string value) => WebUtility.HtmlEncode(value);
+
+// ── Quote WAF: blocks quotes and escape chars (PostgreSQL) ──────────
+static class QuoteWaf
+{
+    public static string? Check(string input)
+    {
+        if (input.Contains('\''))
+            return "Blocked by WAF: single quote detected";
+        if (input.Contains('"'))
+            return "Blocked by WAF: double quote detected";
+        if (input.Contains('\\'))
+            return "Blocked by WAF: backslash detected";
+        if (System.Text.RegularExpressions.Regex.IsMatch(input, @"0x[0-9a-fA-F]+"))
+            return "Blocked by WAF: hex literal detected";
+        if (System.Text.RegularExpressions.Regex.IsMatch(input, @"\\x[0-9a-fA-F]"))
+            return "Blocked by WAF: hex escape detected";
+        return null;
+    }
+}
+
+// ── Simple WAF: regex keyword filter ────────────────────────────────
+static class SimpleWaf
+{
+    private static readonly string[] _blocked = [
+        @"\bunion\b", @"\bselect\b", @"\binsert\b", @"\bupdate\b", @"\bdelete\b",
+        @"\bdrop\b", @"\bor\b", @"\band\b", @"\border\s+by\b", @"\bgroup\s+by\b",
+        @"\binformation_schema\b", @"\bconcat\b", @"\bgroup_concat\b",
+        @"\bload_file\b", @"\binto\s+outfile\b", @"\binto\s+dumpfile\b",
+        @"\bbenchmark\b", @"\bsleep\b", @"\bversion\b",
+    ];
+
+    public static string? Check(string input)
+    {
+        // strip C-style comments before checking (/* ... */)
+        var stripped = System.Text.RegularExpressions.Regex.Replace(input, @"/\*.*?\*/", " ");
+        foreach (var pattern in _blocked)
+        {
+            if (System.Text.RegularExpressions.Regex.IsMatch(
+                    stripped, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return $"Blocked by WAF: matched '{pattern}'";
+        }
+        return null;
+    }
+}

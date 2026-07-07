@@ -1,0 +1,39 @@
+{
+  "Version": 1,
+  "Hash": "hiZGO6Dqvf/YIA5nUZlnkc/oTH/gSVceaHLDnm3ZM/c=",
+  "Source": "InventoryPortal",
+  "BasePath": "_content/InventoryPortal",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "InventoryPortal/wwwroot",
+      "Source": "InventoryPortal",
+      "ContentRoot": "/home/hibwyli/work/task1/wwwroot/",
+      "BasePath": "_content/InventoryPortal",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "/home/hibwyli/work/task1/wwwroot/styles.css",
+      "SourceId": "InventoryPortal",
+      "SourceType": "Discovered",
+      "ContentRoot": "/home/hibwyli/work/task1/wwwroot/",
+      "BasePath": "_content/InventoryPortal",
+      "RelativePath": "styles.css",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot/styles.css"
+    }
+  ]
+}
